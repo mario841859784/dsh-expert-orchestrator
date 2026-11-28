@@ -2,6 +2,13 @@
 
 All notable changes to `dsh-expert-orchestrator`. Format loosely follows Keep a Changelog; versions are plugin semver (independent of the host `dsh` version, which is declared via `engines.dsh` / `peerDependencies`).
 
+## [2.14.3] — 2026-11-28
+
+### Fixed
+
+- **GUI 三贡献缺失修复（issue #3，wrapper 变体）**: 2.14.2 装进 DSH profile 后三个客户端贡献（plugins.bundle.config / sidebar.right.pane.tab / conversation.session.header.actions）全缺——根因是 `cordis.patch.yml` 同包双 Loader 行（row1 bare `dsh-expert-orchestrator` + row2 `./lib/remote.js`）：宿主 anchorInsertedPluginNames 把 `./` 行锚定为相对 patch 目录的 file URL，client-modules registry 的 locatePkgJson 对 path-like 行走 nearestPackage（向上找最近含 name 的 package.json），row2 被归到与 row1 相同包名 → reconcilePackage 同名双 source 直接 throw（宿主日志 `resolves from multiple active Loader sources`），异常被 processOne 吞成 [W]，包不进 table，三 UI 静默消失。修复：row2 改指 `./lib/remote-host/index.mjs`——新增随包发布的内嵌子 manifest `lib/remote-host/package.json`（name=`dsh-expert-orchestrator-remote-host` 且无任何 `dsh.*` 段），nearestPackage 命中它 → resolveMeta 返回 null → row2 不再贡献 client source → 单 source 无 throw；`lib/remote-host/index.mjs` 一行 ESM re-export（`export { default, ExpertSourcesService } from '../remote.js'`）保类身份（default/named 与 lib/remote.js 三向一致）。宿主影响面：0.2.1-rc.2 / 0.2.2-rc.2 / 0.2.3-alpha.2（已用 0.2.3-alpha.2 真实 ClientModuleRegistry 探针全绿验证）。
+
+
 ## [2.14.2] — 2026-11-13
 
 > 依据 `docs/research/exposure-crypto-trust/00-exposure-crypto-trust.md` §5 打包路线表（N1/N2/watchdog 收口/M1/⑤/M3 全部落地）+ 独立评审收口（docs/internal/REVIEW-ef3b962{,-security}.md）+ 宿主 0.2.2-rc.2 兼容修复（docs/internal/SUMMON-FAIL-0.2.2-rc.2.md 调查报告）。

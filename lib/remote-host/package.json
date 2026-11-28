@@ -1,0 +1,6 @@
+{
+  "name": "dsh-expert-orchestrator-remote-host",
+  "version": "2.14.3",
+  "type": "module",
+  "main": "./index.mjs"
+}

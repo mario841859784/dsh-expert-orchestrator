@@ -232,7 +232,7 @@ test('seed require：@deepseek-ai 前缀与无 scope 两形态探测 + 降级哨
   assert.match(source, /typeof kitMember === "function"/)
   assert.match(source, /typeof kitMember\.\$\$typeof === "symbol"/)
   assert.match(source, /var KIT_DEGRADED = false;/)
-  assert.match(source, /设置面板降级为错误占位，任务板不受影响 \(degraded\)/)
+  assert.match(source, /设置面板降级为错误占位 \(degraded\)/)
   // 装载期硬失败仅剩 react 哨兵（kit 面不得再抛）
   assert.doesNotMatch(source, /throw new Error\("dsh-expert-orchestrator client: dsh-client-ui-primitives/)
   assert.match(source, /throw new Error\("dsh-expert-orchestrator client: react 不可用"\)/)

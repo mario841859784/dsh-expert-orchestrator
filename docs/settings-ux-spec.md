@@ -2,8 +2,8 @@
 
 > 版本 v1.0 · 设计文档（只规划不实现） · 载体：宿主插件菜单设置页
 > slot 固定 `plugins.bundle.config`：容器宽约 640–900px，无路由、单页滚动，不可开右侧栏。
-> 交互语言沿用 `docs/taskboard-sidebar-ux-spec.md`（渐进披露 / 键盘最小集 / 空态三件套 / §8 双语文案表格式）。
-> 现状权威：`lib/client.js:909-1600`（ExpertSourcesSettings）与 `lib/client.js:330-354`（Remote 方法面）。
+> 交互语言遵循本仓库设置面板既有交互惯例（渐进披露 / 键盘最小集 / 空态三件套 / §7 双语文案表格式）。
+> 现状权威：`lib/client.js:1258` 起（ExpertSourcesSettings）与 `lib/client.js:330-354`（Remote 方法面）。
 
 ---
 
@@ -31,7 +31,7 @@
 
 - 方案 A（tab 导航）：容器本身是宿主的"设置页"tab，内层再分 tab 会造成双重视觉层级；且 tab 隐藏了跨区关联（例如去重组与来源行 shadowed 徽章互为印证、conflicts 与 dedup 语义相邻），扫视成本上升。排除。
 - 方案 C（折叠组）：内容量中等（来源数典型 3–6 行，自定义专家典型 0–10 行），全折叠时"找东西要先展开"反而加一步，违背高频 ≤2 步；折叠只在某一区超长时有益（见结论的局部折叠）。
-- 方案 B（单列滚动）：与宿主"单页滚动"约束同构；用户在任务板侧栏规格中已被训练为"纵向扫读 + 渐进披露"心智。
+- 方案 B（单列滚动）：与宿主"单页滚动"约束同构；用户在既有插件侧栏界面中已被训练为"纵向扫读 + 渐进披露"心智。
 
 **结论：采用 B —— 单列滚动 + 顶部锚点分区条**
 
@@ -82,7 +82,7 @@
 - **busy**：单一布尔。所有写入口（按钮/switch/select/提交）`disabled={busy}`；页头「重新加载」同样禁用。反馈三通道：① 触发行的状态徽章（`status.downloading` 等，host 驱动）② 顶部 notice（`aria-live=polite`）③ 按钮 disabled 本身。**不做**全局 spinner 遮罩——遮盖上下文且与行级状态重复。
 - **乐观锁冲突**（host 返回 `conflict` 类 Error）：按普通失败路径处理——error 提示 + 失败后快照刷新（现状 `mutate` 的 catch 已实现 `remote.getSources()` 回拉），刷新后 revision 取最新，用户重试即可成功。文案沿用 `custom.err.conflict`（通用化为全局冲突提示，见 §8 词条改动说明）。
 - **错误恢复（快照刷新）**：所有写失败路径统一 `refreshAfterError`：`getSources()` 成功则 `accept` 新快照（行状态/statusDetail 与 host 对齐），快照刷新失败则保留原 error 提示。notice 在新错误出现时清空，避免旧成功消息与新错误并置。
-- **空态**：来源列表空 → `sources.empty`（指引添加）；自定义专家空 → `custom.empty`（指引新建）；去重组空 → 整区不渲染（非空才出现，同任务板"异常泳道非空置顶"逻辑）；conflicts 空 → 不渲染。
+- **空态**：来源列表空 → `sources.empty`（指引添加）；自定义专家空 → `custom.empty`（指引新建）；去重组空 → 整区不渲染（非空才出现）；conflicts 空 → 不渲染。
 
 ---
 
@@ -208,7 +208,7 @@
   - **Tab**：顺序 = 视觉顺序（页头 → 推荐钮 → 锚点条 → 各分区交互元素 → 弹窗 trap）；全部功能 Tab 可达，无键盘陷阱。
   - **Esc**：关弹窗（=取消）；收起当前聚焦的展开行（焦点回 disclosure 按钮）。
   - **Enter**：添加来源输入框 Enter 提交（沿用）；自定义表单 Enter 提交（form submit，沿用）；disclosure 按钮 Enter/Space 切换。
-  - v1 不做 ↑/↓ roving（列表短，Tab 已够；与任务板"规模自觉"同理由）。
+  - v1 不做 ↑/↓ roving（列表短，Tab 已够）。
 - **视觉**：状态五值（ok/downloading/verifyFailed/scanRejected/error）= 颜色 + 文字徽章双通道（现状已有文字，不依赖颜色）；焦点环 2px 高对比；`prefers-reduced-motion` 时锚点平滑滚动改直接跳变。文本对比度 ≥ WCAG 2.1 AA（亮/暗两套 token 均过检）。
 
 ---
@@ -227,7 +227,7 @@
 
 ## 7. 中英文案对照（zh / en）
 
-> 格式沿用 taskboard-sidebar-ux-spec §8。**现有词条尽量复用，标注「沿用」**；仅列新增/改动。
+> 格式沿用本文件 §7 双语表格式（渐进披露 / 键盘最小集 / 空态三件套惯例同 §0）。**现有词条尽量复用，标注「沿用」**；仅列新增/改动。
 
 ### 7.1 沿用词条（节选全集索引，实现时以 `lib/client.js:359-486` zh 表为准）
 

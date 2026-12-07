@@ -1,6 +1,6 @@
 # 循环检测与人工升级研究：多专家编排的失控兜底
 
-> 研究专题：dsh-expert-orchestrator（lead + 召唤专家，任务板 + 消息总线）的「循环检测与人工升级」（loop detection & human escalation）
+> 研究专题：dsh-expert-orchestrator（lead + 召唤专家，原生规划树与共享任务）的「循环检测与人工升级」（loop detection & human escalation）
 > 调研性质：纯外部文献/产品调研（web only），未改动任何实现。日期：2026-11-12。
 > 证据强度标注：**[论文实测]** = 论文受控实验/生产实证；**[论文主张]** = 论文声称但覆盖面有限；**[博客主张]** = 第三方/社区文章或 issue 报告；**[产品宣称]** = 官方文档/README 宣称。
 > 命名勘误：委派任务所引「clawputer-labs/mission-control」经核实为 [MeisnerDan/mission-control](https://github.com/MeisnerDan/mission-control) 的 fork（[clawputer-labs org](https://github.com/clawputer-labs) 确实存在且只有这一个仓库，112 forks）；循环检测设计以**上游 MeisnerDan 仓库**为准，本文引文均出自上游 README。
@@ -115,7 +115,7 @@
 
 ## 4. 与本插件现状的对照（非实施承诺）
 
-已有机制（据 `README.zh.md`、`skills/expert-orchestration/SKILL.md`、`tools/taskboard.py`）：
+已有机制（据 `README.zh.md`、`skills/expert-orchestration/SKILL.md`；下表为研究时点（2.x，任务板尚在役）的历史盘点，任务板已于 3.0.0 退役）：
 
 | 机制 | 循环轴 | 触发与出口 | 与业界设计的对应 |
 |------|--------|-----------|-----------------|

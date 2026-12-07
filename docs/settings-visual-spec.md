@@ -2,7 +2,7 @@
 
 版本 v1.0 · 交付对象:前端实现 · 状态:可实施
 范围:宿主插件菜单设置页（slot `plugins.bundle.config`，容器宽约 640–900px，深浅双主题）。
-设计权威:与 docs/taskboard-visual-spec.md（v1.0）收敛为同一套设计系统——同 token、同圆角阶、同字号阶、同彩色纪律；本文只含设计规格，不含实现代码；只规划不改交互逻辑（ARIA/role/事件结构全部保持现状，仅替换视觉层）。
+设计权威:本文为设置面板视觉设计系统的唯一取值来源（token、圆角阶、字号阶、彩色纪律全部以本文为准）；本文只含设计规格，不含实现代码；只规划不改交互逻辑（ARIA/role/事件结构全部保持现状，仅替换视觉层）。
 
 ---
 
@@ -11,12 +11,12 @@
 - **简约**:底色只有三层——页面底 / 卡片底 / 弱底;彩色只允许出现在 ①状态点 ②危险/警示徽标与红字状态 ③accent 交互反馈(含 switch on)。其余一律中性灰阶。
 - **Token 硬约束**:颜色、圆角只允许引用产品主题变量(`--dsw-alias-*`、`--dsw-radius-*`);禁止十六进制字面量、禁止新设 CSS 自定义属性存颜色。圆角只用 xs(2)/sm(4)/md(8)/lg(12)。
 - **唯一豁免字面量**:modal 遮罩 scrim 现无产品 token,暂用 `rgba(0,0,0,.5)`(深浅主题同值);primitives 提供 mask/scrim token 后立即替换——除此外零字面量。
-- **实现形态**:CSS 为纯文本字符串 → 禁嵌套语法;选择器平铺,前缀 `.eso-set-`(与看板 `.eso-tb-*` 平行,互不覆盖)。
+- **实现形态**:CSS 为纯文本字符串 → 禁嵌套语法;选择器平铺,前缀 `.eso-set-`(独立前缀)。
 - **不用媒体查询**:宽度由宿主 slot 决定(640–900px 单列流),一套字号全程不换档。
 - **弱化不靠透明度**:shadowed/disabled 弱化一律用语义色阶(label-tertiary/quaternary)与字重,不用 opacity 叠加(现 `.eso-dedup-member.shadowed{opacity:.55}` 与 `.eso-file-row.disabled{opacity:.5}` 均废除)。
 - react 为唯一外部依赖;StateDot 基元优先复用(见 §3.2 回退规则)。
 
-### Token 映射表(唯一的取值来源,与任务板同表扩展)
+### Token 映射表(唯一的取值来源)
 
 | 语义 | Token |
 |---|---|
@@ -29,7 +29,7 @@
 | 状态图形 | `--dsw-alias-state-idle-primary`、`state-business-primary`、`state-success-primary`、`state-error-primary`、`state-error-secondary`、`state-warn-primary` |
 | 警示文本 | `--dsw-alias-state-warn-label`(扫描命中/软删提示等 warn 小字专用) |
 | **危险文本(danger-label)** | primitives 现无 `state-danger-label`;**映射与回退**:红字状态首选 `--dsw-alias-state-error-primary` 作文字色,双主题逐一验收 ≥4.5:1;任一主题不达标 → 回退组合「6px `state-error-primary` 状态点 + 文字 label-primary」(红点保语义,文字保对比),禁止改用 warn 系 |
-| 反白(无) | 设置页不使用反白徽标(对比任务板 running 计数徽标,本页无该元素) |
+| 反白(无) | 设置页不使用反白徽标(本页无该元素) |
 | 骨架 | `--dsw-alias-bg-skeleton` |
 | 遮罩 | `rgba(0,0,0,.5)`(唯一豁免,见上) |
 | 圆角 | `--dsw-radius-xs / sm / md / lg` |
@@ -53,9 +53,9 @@
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-- 页面底色 `bg-base`,不做页级卡片包裹;每个区块自身是卡片(layer-1)或无底分区,与看板「拒绝灰底拼盘」同原则。
+- 页面底色 `bg-base`,不做页级卡片包裹;每个区块自身是卡片(layer-1)或无底分区,同「拒绝灰底拼盘」原则。
 - 区块统一样式 `.eso-set-section`:border-top 1px border-l1 + padding-top 12px(首个区块无 border-top)。
-- 900px 宽上限下内容不再拉伸:来源行/表单行 max-width 100%,textarea 与输入框全宽;不设内容居中容器(与任务板全屏 1440 居中不同,宿主 slot 已限宽)。
+- 900px 宽上限下内容不再拉伸:来源行/表单行 max-width 100%,textarea 与输入框全宽;不设内容居中容器(宿主 slot 已限宽)。
 
 ### ① 页头
 
@@ -65,7 +65,7 @@
 
 ### ③ 页级反馈(错误条 / 回执)
 
-- **错误条** `.eso-set-alert`(role=alert 保留):高自适应(单行 28px)、bg fill-l1、radius-sm、padding 4px 12px、gap 8px;内容 = 6px `state-error-primary` 圆点 + 12px label-secondary 错误文本(pre-wrap)。**废除现红底红字红边**(防与行内红字状态双红,与任务板错误条同构);`white-space:pre-wrap` 保留。
+- **错误条** `.eso-set-alert`(role=alert 保留):高自适应(单行 28px)、bg fill-l1、radius-sm、padding 4px 12px、gap 8px;内容 = 6px `state-error-primary` 圆点 + 12px label-secondary 错误文本(pre-wrap)。**废除现红底红字红边**(防与行内红字状态双红);`white-space:pre-wrap` 保留。
 - **回执** `.eso-set-notice`(aria-live=polite 保留):min-height 20px,11px label-tertiary;无底无边,不做 toast、不做淡入动效。
 
 ---
@@ -106,14 +106,14 @@
 | status | 状态点 | 状态文字 |
 |---|---|---|
 | ok | 实心 `state-success-primary` | 12px/500 label-secondary「正常」 |
-| downloading | 实心 `state-business-primary` + 2s 脉冲(同任务板 running 规格:opacity 1→0.4→1 外圈光圈) | 12px/500 label-secondary「下载中…」 |
+| downloading | 实心 `state-business-primary` + 2s 脉冲(opacity 1→0.4→1 外圈光圈) | 12px/500 label-secondary「下载中…」 |
 | verifyFailed | 实心 `state-error-secondary` | 12px/600 **danger 文字映射**「验签失败」 |
 | scanRejected | 实心 `state-error-primary` | 12px/600 danger 文字「安全扫描拒绝」 |
 | error | 实心 `state-error-primary` | 12px/600 danger 文字「出错」 |
 
 - statusDetail 一律 11px/400 label-tertiary,独立一行,不参与红字。
-- 「扫描命中：n 项」徽标:18px 高、radius-sm、底 fill-l1、11px/600 `state-warn-label` 文字 + 12px 同色警示图标(复用任务板阻塞徽标规格,它是本区块除状态点外唯一暖色);title 悬浮显命中明细(逻辑不变)。
-- StateDot 若不接受自定义色/脉冲 → 自绘 6px 圆点回退(仅用上表 token),与任务板 §2.1 同规则。
+- 「扫描命中：n 项」徽标:18px 高、radius-sm、底 fill-l1、11px/600 `state-warn-label` 文字 + 12px 同色警示图标(本区块除状态点外唯一暖色);title 悬浮显命中明细(逻辑不变)。
+- StateDot 若不接受自定义色/脉冲 → 自绘 6px 圆点回退(仅用上表 token)。
 
 ### 3.3 徽标体系(全部 18px 高 · radius-sm · 底 fill-l1 · 11px)
 
@@ -164,7 +164,7 @@
 - **按钮** `.eso-set-btn`:高 24px、padding 0 10px、radius-sm、bg transparent、border 1px border-l1、12px/500 label-secondary;hover:边线 border-l2 + 文字 label-primary + 底 `interactive-bg-hover`(150ms);active:底 fill-l1;disabled:opacity .5(仅此一处允许 opacity,因 disabled 豁免对比度,但仍需可辨识,见 §9.4);`:focus-visible` 2px outline link offset 2px。
   - danger 变体 `.eso-set-btn[data-danger]`:边框/文字用 §0 danger 映射;hover 同上但底 fill-l1;用于删除/确认执行/确认安装/确认启用。
   - link 文字按钮 `.eso-set-linkbtn`:无边无底,11/12px `--dsw-alias-link`,hover 下划线;用于「恢复默认」「重置」类。
-- **switch(替换原生 checkbox)**:28×16、radius-full;off = 底 fill-l2 + 12px 旋钮 label-quaternary;on = 底 `interactive-bg-hover-accent` + 旋钮 bg-base;disabled = opacity .5;`:focus-visible` 2px outline link offset 2px;`role="switch"` + `aria-checked` + 原 `aria-label` 全部保留(on 旋钮不发光不回弹,与任务板同规格)。实现可保留 input[type=checkbox] + 外观覆盖,以最小化逻辑改动。
+- **switch(替换原生 checkbox)**:28×16、radius-full;off = 底 fill-l2 + 12px 旋钮 label-quaternary;on = 底 `interactive-bg-hover-accent` + 旋钮 bg-base;disabled = opacity .5;`:focus-visible` 2px outline link offset 2px;`role="switch"` + `aria-checked` + 原 `aria-label` 全部保留(on 旋钮不发光不回弹)。实现可保留 input[type=checkbox] + 外观覆盖,以最小化逻辑改动。
 - **输入框/textarea/select**:统一 §5 规格;select 同 input(高 28px,原生箭头保留);`max-width:320px` 的行内约束保留。
 - **图标**:本页无图标按钮;命中徽标内 12px 警示图标为唯一图标。
 
@@ -173,7 +173,7 @@
 对齐现 `.eso-modal-*` 结构,全部 token 化:
 
 - **遮罩** `.eso-set-modal-overlay`:fixed inset 0、z-index 1000、bg 遮罩 token(§0 豁免)、padding 16px、flex 居中;Escape 关闭逻辑不变。
-- **弹窗** `.eso-set-modal`:max-width 440px、width 100%、bg layer-1、border 1px border-l2、radius-lg(12)、padding 16px;**废除 box-shadow**(层级靠遮罩 + border,与任务板 §8.4 一致;深色主题阴影发脏)。
+- **弹窗** `.eso-set-modal`:max-width 440px、width 100%、bg layer-1、border 1px border-l2、radius-lg(12)、padding 16px;**废除 box-shadow**(层级靠遮罩 + border;深色主题阴影发脏)。
 - **标题** `.eso-set-modal-title`:13px/600 label-primary,margin 0 0 8px;风险类弹窗(ack/scan)标题前置 6px `state-error-primary` 圆点(红色语义唯一入口)。
 - **正文** `.eso-set-modal-body`:12px/400 label-secondary,行高 17px,margin 0 0 12px;说明性小字(扫描/软删/镜像说明)11px label-tertiary。
 - **清单** `.eso-set-modal-list`:max-height 180px overflow auto、12px label-secondary、word-break:break-all;扫描命中清单每项前置 4px `state-warn-primary` 方点;「另有 n 项未列出」11px label-tertiary。
@@ -181,20 +181,20 @@
 - 四弹窗差异仅内容:ack(风险说明+圆点标题)、scan(命中清单)、rec(三组清单:「将下载并启用/将启用/将停用」各为 11px tertiary 组题 + 条目列表;无变更时仅正文行)、remove(现有行内两步确认,**不在弹窗内**,保持 §6.1)。
 - 弹窗不做入场缩放/淡入动效(见 §9 动效清单外一律禁止)。
 
-## 9. 动效(全页仅 4 个,与任务板同口径)
+## 9. 动效(全页仅 4 个)
 
 | 动效 | 规格 |
 |---|---|
 | hover/press | 边线/底色 150ms ease(唯一可供性暗示) |
 | 文件列表展开 | 高度过渡 200ms cubic-bezier(0.2,0,0,1),▾/▸ 同步切换 |
 | 行状态变更 | 新快照渲染的行 opacity 0→1 150ms ease-out(不做位移) |
-| downloading 状态点脉冲 | 2s 循环 opacity 1→0.4→1(同任务板 running) |
+| downloading 状态点脉冲 | 2s 循环 opacity 1→0.4→1 |
 
 禁止:弹窗入场动画、徽标跳动、switch 回弹、阴影过渡、shimmer。`prefers-reduced-motion: reduce` → 过渡归 0、脉冲移除;`document.hidden` 暂停脉冲。
 
 ## 10. CSS 命名方案与迁移对照表
 
-命名:`.eso-set-*` 前缀(与看板 `.eso-tb-*` 平行;两者并存于同一注入块,互不冲突)。状态钩子用属性不用类:`.eso-set-row[data-locked]`、`.eso-set-status[data-tone="danger"]`、`.eso-set-badge[data-kind="recommended"]`、`.eso-set-dedup-member[data-shadowed]`、`.eso-set-file-row[data-disabled]`、`.eso-set-btn[data-danger]`。
+命名:`.eso-set-*` 前缀。状态钩子用属性不用类:`.eso-set-row[data-locked]`、`.eso-set-status[data-tone="danger"]`、`.eso-set-badge[data-kind="recommended"]`、`.eso-set-dedup-member[data-shadowed]`、`.eso-set-file-row[data-disabled]`、`.eso-set-btn[data-danger]`。
 
 旧类名 → 新类名(实现者全局替换,DOM 结构与事件逻辑不动;`.eso-alert[role=alert]` 为死样式,随迁移删除):
 
@@ -228,7 +228,7 @@
 
 颜色债清零对照(实现时逐项删除字面量):`#e5484d`×4 处 → danger 文字映射/状态点 token;`rgba(229,72,77,.08/.45)` → fill-l1/alert 重构;`#fff`+`#1f2328`(modal) → layer-1 + label token;全部 `rgba(128,128,128,*)` 边线 → border-l1/l2;`.eso-modal` 的 box-shadow → 删除。
 
-## 11. 深浅主题对比度验收清单(实现后逐条验收;1–8 沿用任务板口径,9–14 为设置页特有)
+## 11. 深浅主题对比度验收清单(实现后逐条验收;9–14 为设置页特有)
 
 1. **12px 正文**(desc/statusDetail/hint,label-secondary)在 layer-1 上双主题 ≥4.5:1;不达标升 label-primary。
 2. **danger 红字状态**(verifyFailed/scanRejected/error/已停用/降级提示):`state-error-primary` 作 12px/600 文字在 layer-1 上双主题 ≥4.5:1;任一不达标 → 回退「error 状态点 + label-primary 文字」(§0 映射),禁止 3:1 放行红字。

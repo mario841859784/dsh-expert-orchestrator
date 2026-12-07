@@ -54,7 +54,7 @@ const buildWithStub = async (t, label, opts) => {
 test('T7 ① Config schema：replyLanguage 注册（默认 zh、volatile 标记）；旧副本无 volatile 方法降级不抛', async (t) => {
   const built = await buildWithStub(t, 'volatile', { withVolatile: true })
   assert.ok(built, '桩 schemastery 下应成功构建')
-  assert.deepEqual(Object.keys(built.dict).sort(), ['autoClaim', 'expertTools', 'replyLanguage'])
+  assert.deepEqual(Object.keys(built.dict).sort(), ['expertTools', 'replyLanguage']) // T3 B5：autoClaim 旋钮随板退役
   assert.equal(built.dict.replyLanguage.meta.default, 'zh') // 默认 zh（Config 缺失=行为零变化）
   assert.equal(built.dict.replyLanguage.meta.volatile, true) // live 开关：编辑即时生效
   // 旧宿主副本（无 .volatile() 方法）：降级注册为普通字段，构建不抛、默认值不变

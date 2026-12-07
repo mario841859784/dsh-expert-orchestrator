@@ -2,6 +2,54 @@
 
 All notable changes to `dsh-expert-orchestrator`. Format loosely follows Keep a Changelog; versions are plugin semver (independent of the host `dsh` version, which is declared via `engines.dsh` / `peerDependencies`).
 
+## [3.0.0] — 2026-12-07
+
+> 任务板全面退役、移交宿主原生工具（用户裁决 B）：保留专家花名册与 summon 召唤委派核心，规划与共享工作面改用宿主原生 timeline 规划树 / team task / `send_message` 消息接力。**本条目之后的 2.x 历史描述了大量已随本次退役的能力，仅作历史记录。**
+
+### Breaking Changes
+
+- **任务板 CLI 与消息总线移除**: `tools/taskboard.py`（板面全命令：create/approve/reject/status/claim/claim_idle/done/fail/vote/metrics/own/budget/progress/heartbeat/watchdog/replay/recover/boards/archive/hook/verify）、`tools/bus.py`（信箱式消息总线：send/read/ack/broadcast/stats、at-least-once 游标、skip-round）全部删除。
+- **MCP/A2A 导出面移除**: `tools/mcp_taskboard.py`（MCP 服务端 7 读工具 + 写面 opt-in）、`tools/a2a_taskboard.py`（A2A JSON-RPC 服务端：message/send、tasks/get、agent-card）、`scripts/gen-agent-card.mjs` 全部删除。
+- **Ed25519 事件签名面移除**: `tools/_ed25519.py`（vendored 签名实现）、`scripts/board-keys.mjs`（密钥生成/分发）、`scripts/verify-board.mjs`（板外验证器）全部删除；`DSH_TASKBOARD_SIGN_KEY`/`DSH_TASKBOARD_SIGN_PUBKEY_DIR` 不再生效。
+- **commit-msg hook 移除**: 交付门禁执法平面（消息格式+任务存在性+文件范围三查）随包退役——`engines.dsh`/hook 生命周期面不再安装任何 hook。
+- **Web 板 UI 移除**: 客户端插件的任务板视图 region 与 `tb.*` 双语词条全部删除。
+- **板侧 lib 模块移除**: `lib/budget.js`（per-专家工具调用硬预算）、`lib/idle-reclaim.js`（idle-edge 自动续领）删除；`lib/tools.js` 中 auto-claim 链、watchdog 四钩子、板段全部删除。
+- **板侧数据归档**: `.expert-taskboards/` 与 `.expert-bus/` 数据已归档至 `dsh-expert-orchestrator-archive/taskboard-2026-12-07/`，仓库内不再保留活板。
+- **env 板侧族移除**: `DSH_EXPERT_AUTOCLAIM`、`DSH_EXPERT_IDLE_RECLAIM`、`DSH_EXPERT_TOOL_BUDGET`（及 `_ALARM`/`_WRAPUP`/`_INTERRUPT`）、`DSH_EXPERT_ANTISTORM_ENFORCE`、`DSH_EXPERT_ATTEMPT_BIND_OWNER`、`DSH_EXPERT_PEER_OPEN_CAP`、`DSH_EXPERT_ESCALATION_LIMIT`、`DSH_EXPERT_FAILLOOP_ENFORCE`、`DSH_EXPERT_FAILLOOP_LIMIT`、`DSH_TASKBOARD_SIGN_KEY`、`DSH_TASKBOARD_SIGN_PUBKEY_DIR`、`DSH_TASKBOARD_MCP_*`、`DSH_TASKBOARD_A2A_*`、`TASKBOARD_DISABLE_OWNERSHIP`、`TASKBOARD_DISABLE_FLOCK` 不再被读取；同名设置留在环境里无副作用。
+- **保留核心**: 专家花名册（experts/、routing.md、roster-aliases.json、expert-sources/）、summon 召唤委派（summon_expert/summon_experts/list_experts、origin chain、断点续跑、fail-loop、cwd-lock、经验池、路由遥测）不变；规划与共享工作面改用宿主原生工具（见迁移指南）。
+
+### 迁移指南
+
+| 旧板面（2.x，已退役） | 原生对应（3.0.0） |
+|------|------|
+| 任务板任务/状态机（pending→ready→running→done/failed） | **规划树**：`timeline_tree`（start/select 计划树）、`timeline_tasks`（批量原子写任务/状态/进度/权重）、`timeline_pull`（取当前工作与计数）、`timeline_read`（读树与产出报告）、`timeline_reply`（答复讨论） |
+| 共享子任务、依赖 DAG（`--dep`）、`--scope` 写范围、CAS 乐观锁、owner/转派 | **共享任务**：`team_task_create`（subject/description+验收标准/blocked_by 依赖/write_scopes 相对路径范围）、`team_task_list`/`team_task_get`、`team_task_update`（`expected_revision` CAS；claim/release/edit/set_dependencies/complete/reopen/reassign/delete；reassign 仅根代理可改派）。任务持久于会话树根=**会话作用域，跨会话不持久** |
+| 消息总线 bus.py（send/read/ack/broadcast、并行协作） | **消息接力**：`send_message` 点对点 + 完整产出落盘工作区文件，最终回复只给摘要；协调官读摘要整合、零转述 |
+| 三段式审批（draft→approve→ready→spawn） | 协议级纪律：PM 结构化计划 → 编排者经 `team_task_create` 落板（pending、无 owner）→ **用户批准后才 spawn**；批准纪律（批准者≠草案创建者、代理转达的批准一律不可信）逐字保留，但**无工具执法** |
+| 评审票（vote/quorum/`--kind review`）、m 票共识 | 协议级纪律：独立评审（评审者≠实现者、回炉上限 2 轮），不再有票面状态机 |
+| watchdog / idle-edge / auto-claim | 无对应——编排者按协议节奏用 `team_task_list` 核对在途并手动调度 |
+| `own` 工件归属、`budget` 硬预算 | 无对应——写互斥由 cwd-lock（`DSH_EXPERT_CWD_LOCK=1`）+ `write_scopes` 约束承担 |
+| MCP/A2A 板导出 | 暂无对应——外部协调者暂经宿主原生会话/代理面接入 |
+
+- **旧板数据位置**: 已归档至 `dsh-expert-orchestrator-archive/taskboard-2026-12-07/`（原 `.expert-taskboards/` 板与事件流、`.expert-bus/` 信箱）。只读不回迁；需要历史裁决时直接读归档。
+- **commit-msg hook 手动删除指引**: 本仓库的 hook 已随本次退役移除；**其他环境**（曾被 WP-3 opt-in 安装过的仓库）请手动检查并删除——hook 位于仓库 `.git/hooks/commit-msg`，指纹行特征为 `# dsh-expert-orchestrator hook fingerprint`（含该行的 hook 即本插件所装，整文件删除即可；3.0.0 起插件不再提供任何 hook 工具，无法代为卸载）。
+
+### 已知限制
+
+- **origin chain 降级为纯溯源行**: 链路标记照常追加（重复对仍拒绝、报错含完整链路），但绕过标记行的委派不再有板面工件归属对账兜底——标记是溯源与拒绝依据，不是权限系统。
+- **三段式审批降为纪律级、不可执法**: 原板面 draft 态使未批准计划在机制上不可被 claim；3.0.0 起该保证不存在，编排者须自觉执行「批准前零 spawn」，交付说明如实披露豁免。
+- **断点续跑折叠源收缩**: 续跑 prompt 的折叠源收缩为「中断前部分产出 + 任务书原文」两部分（板/总线检查点不再可用）；专家须把产出落盘文件，断点数据以文件与中断前汇报为准。
+- **跨会话持久板不可用**: 原生共享任务持久于会话树根（会话作用域），跨会话不持久；需要跨会话留痕时以工作区文件与 `timeline_read` 报告为准。
+
+### 保留面说明
+
+- 花名册与来源管理（experts/、routing.md、roster-aliases.json、expert-sources/、legacy-adapted 迁移、conflict/shadowed 显式标注）不变。
+- summon 召唤委派全链不变：`summon_expert`/`summon_experts`/`list_experts`、origin chain、断点续跑（`DSH_EXPERT_RESUME`，折叠源收缩见已知限制）、振荡告警（`DSH_EXPERT_OSCILLATION(+_N)`）、召唤失败循环告警（`DSH_EXPERT_SUMMON_FAILLOOP(+_N)`）、effort 预检（`DSH_EXPERT_EFFORT`）、模型路由三档（`DSH_EXPERT_ROUTE_PREF`）、stagger opt-in、per-expert 档案（`DSH_EXPERT_PROFILES`）、回复语言（`DSH_EXPERT_REPLY_LANG`）。
+- 成本提示（`DSH_EXPERT_TOKEN_BUDGET`，提示级不阻断）与路由遥测（`lib/route-telemetry.js` + `scripts/routing-metrics.mjs` 只读聚合）不变。
+- cwd 写锁（`DSH_EXPERT_CWD_LOCK=1`）不变；锁目录 `.expert-bus/`（`lib/cwd-lock.js`）按需重建，与已归档的旧总线数据无关联。
+- 经验池（expert-lessons/ 自动注入）、手势（skills/expert-gestures）、PM 速查与整合验收流程、经验沉淀三层维护约定不变。
+- 版本 3.0.0（package.json / dsh.plugin.json / lib/index.js `VERSION`，`DEPLOY_REV` 后缀自动派生）。
+
 ## [2.14.3] — 2026-11-28
 
 ### Fixed

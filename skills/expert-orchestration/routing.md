@@ -1,6 +1,6 @@
 # 任务类型 → 专家路由表
 
-> 本文档为活文档，依据任务板 metrics 聚合数据持续迭代。
+> 本文档为活文档，依据路由实测遥测（`scripts/routing-metrics.mjs` 聚合 `.expert-routing/samples.jsonl`）与任务收口复盘持续迭代。
 
 ## 使用说明
 
@@ -39,5 +39,5 @@
 ## 维护约定
 
 1. 新增条目时先核实专家名：只允许合并花名册名（含 Agency 花名册名——Agency 为可选补充来源）或 `experts/` 目录 frontmatter 中真实存在的 `title`，禁止编造。
-2. 任务板 metrics 显示某类任务反复路由错误时，优先调整该条目的首选/备选，而不是新增专家。
+2. 路由遥测（`scripts/routing-metrics.mjs`）或原生任务收口复盘显示某类任务反复路由错误时，优先调整该条目的首选/备选，而不是新增专家。
 3. 修改本表不视为改 SKILL.md；本表是 SKILL.md §3 路由细则的细化参考，冲突时以 SKILL.md 为准。

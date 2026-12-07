@@ -2,7 +2,7 @@
 
 # DSH Expert Orchestrator（专家编排模式）
 
-**多智能体编排 · PM 先行规划 · 合并花名册专家委派 · 依赖 DAG 任务板 · 门禁交付 · 经验沉淀**
+**多智能体编排 · PM 先行规划 · 合并花名册专家委派 · 原生规划树与共享任务 · 门禁交付 · 经验沉淀**
 
 一个 DeepSeek Harness（DSH）**agent preset 插件**：安装后 DSH 即获得一个「首席编排者」会话模式——
 不亲自写码，而是分诊任务、请项目管理专家规划、把实施委派给最合适的领域专家，并以门禁保证交付质量。
@@ -20,7 +20,7 @@
 | 收到任务 | 每轮**强制重新分诊**（三级：大型 / 小型实施 / 只读），杜绝"上一轮在做就直接续"的漂移 |
 | 大型任务 | **先召唤 PM 专家**（高级项目经理 / 项目推进专员）产出结构化计划，再逐项委派 |
 | 实施改动 | **一律委派专家执行**（合并花名册优先：bundled-core + 已启用来源；无匹配时回退自带专家库；dsh-agency-agents 为可选共存项而非依赖）；协调官只做只读验证 |
-| 并行协作 | 专家产出走**文件消息总线**落盘，协调官只读摘要不转述全文 |
+| 并行协作 | 专家产出**落盘工作区文件**并经原生 `send_message` 接力，协调官只读摘要不转述全文 |
 | 交付前 | **独立评审专家**（评审者 ≠ 实现者，回炉 ≤2 轮）+ **PM 检查点**，双门禁放行 |
 | 任务收尾 | 提炼 ≤3 条教训写入**经验池**，下次同类任务自动注入 |
 
@@ -47,8 +47,8 @@
   ├─ 只读操作 → 协调官亲自做
   ├─ 小型实施 → 免 PM，直接委派 1 名执行专家 → 验收
   └─ 大型任务 → PM 规划召唤（高级项目经理）
-        → 任务板建档（依赖 DAG）→ 逐子任务委派专家
-        → 并行专家产出落盘消息总线 → 协调官只读摘要整合
+        → 原生落板（team_task 建档，依赖 blocked_by）→ 逐子任务委派专家
+        → 并行专家产出落盘文件 + send_message 接力 → 协调官只读摘要整合
         → 独立评审（回炉 ≤2）→ PM 检查点 → 交付
         → 经验沉淀（lessons.md）
 每步行动前过五锚自检：回顾｜收敛｜反跑题｜协作｜资源
@@ -59,53 +59,47 @@
 | 机制 | 说明 |
 |------|------|
 | 🎯 **每轮分诊 + 五锚自检** | 三级分诊 + 五项显式自检（含"连续 2 轮无进展→换策略或召 PM 重排"），跨轮不漂移 |
-| 📋 **任务板 taskboard.py** | 文件任务板：pending→ready→running→done/failed 状态机，`--dep` 依赖 DAG（done 自动解锁下游），崩溃 `recover` |
-| 💬 **消息总线 bus.py** | 信箱式落盘消息：`send/read/ack/broadcast/stats`，并行专家零转述协作，省协调官上下文 |
-| 🛡️ **交付门禁** | 独立评审（同意/部分同意/反对+理由，回炉上限 2 轮）→ PM 检查点，commit 前强制 |
+| 📋 **原生规划树与共享任务** | 宿主原生工具承载规划状态：`timeline_tree`/`timeline_tasks`/`timeline_pull`/`timeline_read`/`timeline_reply` 挂计划树，`team_task_create`/`team_task_list`/`team_task_get`/`team_task_update` 落共享任务（`blocked_by` 依赖、`write_scopes` 范围、CAS `expected_revision`）；任务持久于会话树根=会话作用域、跨会话不持久 |
+| 💬 **send_message 接力** | 并行专家完整产出落盘工作区文件、最终回复只给 ≤10 行摘要；专家间接力经原生 `send_message` 点对点，协调官零转述、省上下文 |
+| 🛡️ **交付门禁** | 独立评审（同意/部分同意/反对+理由，回炉上限 2 轮）→ PM 检查点；commit 前由编排者对照 DoD 手动检查 |
 | 💾 **经验池** | 全局 `lessons.md` + 项目级 `.expert-lessons.md` 双层沉淀，委派任务书自动注入相关教训 |
 | 🧙 **原生专家工具** | `list_experts`（浏览合并花名册，紧凑/展开双模式）、`summon_expert`（白纸精召：persona 经 sanitizePersona 注入，解析链 exact→aliases→无歧义 title，shadowed/disabled 拒绝，task 8000 码点上限）、`summon_experts`（批量 ≤8、并发 4、部分成功语义）。递归防护：spawn 子代理带六项 toolFilter deny（不可再召唤专家、不可嵌套 subagent/fork、不可 workflow），工具 schema default 3 纵深兜底——单层委派，无失控专家树 |
 | 📚 **每专家经验池 + persona 方法论分层**（v2.4.0） | summon 自动尾部注入 `expert-lessons/<slug>.md` 该专家历史教训（≤2000 字符，按字符截断，2K 上限，无命中零变化）；persona frontmatter `method:` + `<!-- methods-cut -->` 瘦身注入+按需深读指针（Top-5 bundled-core 已分层，fail-safe 全量回退，合入经预注册 A/B 实验门禁，档案见 `docs/internal/experiments/`）；`list_experts` 显式标注跨源 conflict/shadowed，自定义专家删除支持清理。已知限制：设置面板「清空已删除」按钮 UI 待接线（RPC 契约已就位） |
+
+## 🆕 v3.0.0 变更
+
+| 变更 | 说明 |
+|------|------|
+| 🗑️ **任务板与消息总线退役，改用宿主原生工具** | 规划状态迁移至宿主 timeline 规划树，共享工作迁移至原生 team task，专家间接力改用 `send_message`（见「五大机制」）。随包退役：Python 工具（`taskboard.py`、`bus.py`、MCP/A2A 导出、Ed25519 签名面）、commit-msg hook、Web 板 UI、板侧 env 族；三段式审批纪律（PM 计划 → 原生落板 → 用户批准 → spawn）与交付门禁降为协议级纪律、无工具执法。旧板数据已归档至 `dsh-expert-orchestrator-archive/taskboard-2026-12-07/`；完整 Breaking 清单与原生迁移对照见 [CHANGELOG](CHANGELOG.md) |
 
 ## 🆕 v2.8 新特性
 
 | 特性 | 说明 |
 |------|------|
-| 🛡️ **委派安全门禁**（WP-7） | 围绕 `summon_expert` 的四层可审计执法：**origin chain 链路溯源**——每次派发在任务书末行追加标记，链上出现重复 (专家, cwd) 对即拒绝且报错含完整链路、深度由链长推导（默认开启，A/B 实验档案见 `docs/internal/experiments/`）；**四小门禁**——工件归属登记（`taskboard.py own`，冲突具名 `artifact_owned`）、A→B→A 委派振荡告警（非阻断）、effort 能力预检、per-cwd 写锁（`DSH_EXPERT_CWD_LOCK=1`，同 cwd 第二位写型专家当场拒绝而非排队）；**per-专家工具调用硬预算**（`DSH_EXPERT_TOOL_BUDGET`，默认关闭）——事件溯源计数（模型自报不计入）、三档（告警/收尾/中断——交付出口永不拒绝）、`budget <id> [--reset]`；**idle-edge 自动续领**（`DSH_EXPERT_IDLE_RECLAIM=1`，默认关闭）——最后一位在途专家成功收尾时经既有 claim 路径以 owner=编排者 领取 ready 无 owner 任务，领取≠派工、绝不自动召唤专家 |
+| 🛡️ **委派安全门禁**（WP-7，部分面 3.0.0 退役） | 围绕 `summon_expert` 的执法层：**origin chain 链路溯源**——每次派发在任务书末行追加标记，链上出现重复 (专家, cwd) 对即拒绝且报错含完整链路、深度由链长推导（默认开启，A/B 实验档案见 `docs/internal/experiments/`）；A→B→A 委派振荡告警（非阻断）、effort 能力预检、per-cwd 写锁（`DSH_EXPERT_CWD_LOCK=1`，同 cwd 第二位写型专家当场拒绝而非排队）。3.0.0 随任务板退役（见 CHANGELOG）：工件归属登记、per-专家工具调用硬预算、idle-edge 自动续领 |
 | 🧩 **per-专家档案与 prompt 瘦身**（WP-6 余项） | `~/.dsh/expert-profiles.json`（全局层）+ 项目层档案 `<会话cwd>/.dsh/expert-profiles.json`（项目层覆盖；路径锚定 **summon 会话工作目录**，每次 summon 现算：显式 cwd 参数 > 宿主会话 cwd > `expertTools.cwd` 配置 > 宿主进程 cwd 兜底——v2.13.6 前锚点固化在宿主进程 cwd，已修复）按专家调 model / toolFilter 白黑名单 / skills / MCP server 白名单 / effort，每次 summon 现场重读（热改文件下次召唤即生效）；toolFilter 收窄与递归防护 deny 求并不放宽、空 allow fail-closed；persona 中 `<!-- tools: … -->…<!-- /tools -->` 标记段在点名工具对该专家全部不可见时整段剪除 |
-| 🧾 **评审台账收口** | v2.7 评审后置 14 项台账全部处置：`taskboard.py --json` 结构化信封、bus 信箱根约定成文、归档同秒碰撞唯一后缀、视图超前/损坏归档板升格 `unrecoverable`，另四项书面裁定留档 |
-| 🔌 **兼容性** | `engines.dsh` / `@deepseek-ai/dsh-tools` 区间自 2.6.0 起未变（静态 semver 矩阵复验，记录见 `docs/internal/verification/`）；PROTOCOL 刷新清单维持 14 项 |
-
-### #16 硬预算 × #20 idle-edge 自动续领：建议组合开启
-
-两个开关默认均**关闭**；若要开启，建议**同时开启**——各自补上对方留下的缺口。
-
-**#20 开而 #16 关时。** 每次成功的空闲边沿都会把 `ready` 且无 owner 的任务（每轮扫描 ≤8 条）以 owner=编排者 领取。领取后未及时派工的任务由 watchdog 从时间面接管（nudge→reclaim 回 `ready`、清 owner）——而下一个空闲边沿会再次领取。该 claim→reclaim→再 claim 的慢循环在此组合下**没有计数上限**：#16 的预算累计兜底只在 #16 开启时存在，而 watchdog reclaim 本身是编排面命令，不计入任何预算。
-
-**为什么它无害——但也仅是有界。** 三个事实兜住它：watchdog 时间窗为循环限速（每个时间窗至多一轮回收周期）、循环**零 token**（领取≠派工——扫描绝不召唤专家）、每一跳都在**事件流可见**（事件 `type=claim`，`args` 携带 `{owner, ids}` 可辨来源）。它可以空转，但花不掉 token、也藏不住。
-
-**建议。** 同时设置 `DSH_EXPERT_TOOL_BUDGET=1`：续领取道既有 claim 路径，per-(task, expert) 计数跨 reclaim 累计；interrupt 档当场拒绝（`budget_interrupted`），`budget <id> --reset` 是唯一放行出口。交付出口（`done`/`fail`）永不拒绝——中断=强迫交还，绝不阻断交付。
+| 🧾 **评审台账收口**（历史） | v2.7 评审后置 14 项台账在该版本全部处置（结构化信封、bus 信箱根约定成文、归档同秒碰撞唯一后缀、视图超前/损坏归档板升格 `unrecoverable`，另四项书面裁定留档）；所加固的机制已随任务板于 3.0.0 退役 |
+| 🔌 **兼容性** | `engines.dsh` / `@deepseek-ai/dsh-tools` 区间自 2.6.0 起未变（静态 semver 矩阵复验，记录见 `docs/internal/verification/`）；PROTOCOL 刷新清单 2.x 维持 14 项、3.0.0 起为 15 项 |
 
 ## 🆕 v2.7 新特性
 
 | 特性 | 说明 |
 |------|------|
-| 🗂️ **崩溃安全的编排状态**（WP-4b） | 任务板改为事件溯源（append-only 事件流为权威、双层完整性哈希、崩溃后确定性重放）；消息总线按派工代际过滤并给出三态裁决，支持增量读取（`--since-seq`）；watchdog 会在孤儿专家的完成证据已在总线上时将其收养。`summon_expert` 可在新代宿主上把中断的专家运行恢复为持久续跑（裁决 Q2=2A——旧代宿主保持一次性行为；`DSH_EXPERT_RESUME=0` 可关闭） |
-| 🚦 **质量门禁**（WP-5） | PM 规划阶段先落 `draft`、批准后方生效（`create --draft` / `approve`）；`--kind review` 子任务要求显式裁决——含 findings 校验、自动回炉路由与 `escalated` 终态；多评审任务（`--quorum-m`，默认 3，裁决 Q3=3A）仅在 ≥m 票同向且零反向票时达成裁决，每条回到 `ready` 的路径都重置票数 |
+| 🗂️ **崩溃安全的编排状态**（WP-4b，3.0.0 退役） | v2.7 将任务板改为事件溯源（append-only 事件流为权威、双层完整性哈希、崩溃后确定性重放）、总线按派工代际过滤并支持增量读取，watchdog 收养孤儿专家；均随任务板退役。**保留面**：`summon_expert` 可在新代宿主上把中断的专家运行恢复为持久续跑（裁决 Q2=2A——旧代宿主保持一次性行为；`DSH_EXPERT_RESUME=0` 可关闭；3.0.0 起续跑折叠源收缩为中断前部分产出+任务书原文） |
+| 🚦 **质量门禁**（WP-5，3.0.0 退役） | v2.7 任务板引入 PM 计划 draft 批准态与多评审 quorum 票决；纪律保留为协议规则（spawn 前计划批准、独立评审回炉 ≤2 轮），执法面已随任务板退役 |
 | 📄 **文件层专家与零 token 手势**（WP-6） | 专家 persona 按项目层 > 全局层 > 内置的 `.md` 文件层解析（裁决 Q4=4A）并支持运行时重读；`/expert-<name>` 手势以零模型调用注入 11 位核心专家（见下文「零 token 专家手势」小节） |
 
 ## 🆕 v2.6 新特性
 
 | 特性 | 说明 |
 |------|------|
-| 🔒 **任务板并发正确性**（WP-1） | 全部写操作携带 `expected_revision` 乐观锁（旧 revision 返回具名错误且不落盘）；attempt 代际——转派撤销旧代际，旧代际的 done/汇报被拒；板文件损坏返回显式 `unrecoverable` 错误而非静默空列表；依赖写入前全图环检测 |
-| 📮 **消息总线 at-least-once**（WP-2） | 游标仅在收到成功回执后前进（投递中途崩溃可重投）；携带已撤销 attempt 的消息读取时归档、不进收件箱；收件箱仅剩过期消息时返回显式 skip-round 提示 |
-| 🛡️ **门禁执法平面**（WP-3，opt-in） | 零依赖 commit-msg hook（消息格式 + 任务存在性 + 文件范围三查），仅在用户显式开启时安装进你的仓库；验证回执绑定逐文件 SHA-256 范围指纹——回执后任一文件变动即失效 |
-| ⚡ **派工即回写**（WP-4a） | `summon_expert` 从召唤任务书解析任务 id，专家运行前自动认领（in_progress + owner）；失败放行并显式提示，不阻断派工 |
+| 🔒 **任务板并发正确性 + 消息总线 at-least-once**（WP-1/WP-2，3.0.0 退役） | v2.6 为板写入引入 `expected_revision` 乐观锁（旧 revision 具名错误不落盘）、attempt 代际、损坏板显式 `unrecoverable`、依赖写入前全图环检测，并为总线引入回执后前进的游标与过期消息 skip-round 提示；两套机制已随任务板退役——同款 CAS 纪律现由原生 `team_task_update`（`expected_revision`）承载，迁移对照见 [CHANGELOG](CHANGELOG.md) |
+| 🛡️ **commit-msg hook 与派工即回写**（WP-3/WP-4a，3.0.0 退役） | 零依赖 commit-msg hook 与 summon 时自动认领已随任务板退役；commit 前检查改由编排者对照 DoD 与验收标准手动执行（协议 §4） |
 | ⚙️ **宿主设置页迁移**（WP-8a） | 插件用户配置迁至宿主 schemastery 命名空间（插件配置页），全部写操作带 `expectedRevision` 乐观并发；注册失败时降级放行，绝不阻断插件装载 |
 
 ## 📦 安装
 
-> 前置：Node.js 22+ 的 DSH 环境；`python3`（任务板与消息总线）；可选安装 [dsh-agency-agents](https://github.com/MichengAI/dsh-agency-agents)（Agency 花名册——**本插件已解耦对它的依赖**：不装时协议完整可用、自动走自带专家库兜底；装了其花名册也只视为额外来源）。内置 `trim-cli` 技能的 scripts wrapper 与 bin 二进制不在本包内（files 白名单不含），需按 trim-cli skill 文档另行获取。
+> 前置：Node.js 22+ 的 DSH 环境；可选安装 [dsh-agency-agents](https://github.com/MichengAI/dsh-agency-agents)（Agency 花名册——**本插件已解耦对它的依赖**：不装时协议完整可用、自动走自带专家库兜底；装了其花名册也只视为额外来源）。内置 `trim-cli` 技能的 scripts wrapper 与 bin 二进制不在本包内（files 白名单不含），需按 trim-cli skill 文档另行获取。
 
 ### 方式 A：DSH 插件管理器（推荐）
 
@@ -160,7 +154,7 @@ dsh plugin --profile web add /绝对路径/dsh-expert-orchestrator
       name: '/绝对路径/dsh-expert-orchestrator/lib/index.js'
 ```
 
-升级语义：插件 `VERSION` 变更时会用安装包内容覆盖 PROTOCOL 文件（`agent.cordis.yml`、`preset.yml`、`skills/expert-orchestration/SKILL.md`、`skills/expert-orchestration/routing.md`、`skills/expert-orchestration/tools/taskboard.py`、`skills/expert-orchestration/tools/bus.py`、`skills/trim-cli/SKILL.md`、`skills/trim-cli/manifest.json`、`skills/trim-cli/entries`、`skills/trim-cli/reference`、`skills/expert-gestures`），外加现只含 11 个 bundled core 专家、按 PROTOCOL 随版本刷新的 `skills/expert-orchestration/experts/`，以及 `skills/expert-orchestration/source-registry.json` 与 `skills/expert-orchestration/roster-aliases.json`——共 14 项（PROTOCOL 刷新）。USER_DATA（`lessons.md`、`expert-sources/`——下载的来源包与合并花名册）只缺才补、绝不覆盖。升级到本版本后首次运行时，历史上适配过的专家副本会一次性迁移进 `expert-sources/legacy-adapted/`（冻结本地来源，默认启用）而非被删除。宿主层本地挂载不受该覆盖影响。
+升级语义：插件 `VERSION` 变更时会用安装包内容覆盖 PROTOCOL 文件（`agent.cordis.yml`、`preset.yml`、`skills/expert-orchestration/SKILL.md`、`skills/expert-orchestration/routing.md`、`skills/expert-orchestration/roster-aliases.json`、`skills/expert-orchestration/source-registry.json`、`skills/expert-orchestration/experts/`——现只含 11 个 bundled core 专家、按 PROTOCOL 随版本刷新，`skills/expert-gestures`、`skills/trim-cli/SKILL.md`、`skills/trim-cli/manifest.json`、`skills/trim-cli/entries`、`skills/trim-cli/reference`、`README.md`、`README.zh.md`、`CHANGELOG.md`）——共 15 项（PROTOCOL 刷新）。USER_DATA（`lessons.md`、`expert-sources/`——下载的来源包与合并花名册）只缺才补、绝不覆盖。升级到本版本后首次运行时，历史上适配过的专家副本会一次性迁移进 `expert-sources/legacy-adapted/`（冻结本地来源，默认启用）而非被删除。宿主层本地挂载不受该覆盖影响。
 
 存量迁移提示：若此前在 `agent.cordis.yml` 中手工加过 `expert-orchestrator-deploy` 条目，升级前应先迁移到宿主层 `cordis.patch.yml`，否则 VERSION 变更刷新会用出厂版覆盖该条目、静默断掉本地链路。
 
@@ -181,7 +175,7 @@ node scripts/sync-deploy.mjs nas --file   # 备用：NAS 工作区 git pull 后 
 
 1. 安装并重启 DSH，会话选择「专家编排模式」预设（或设为默认）。
 2. 直接交代任务即可：编排者自动分诊、请 PM 规划、委派专家。
-3. 大型任务可随时插话调整；里程碑与 commit 前会自动过评审 + PM 检查点。
+3. 大型任务可随时插话调整；里程碑与 commit 前由编排者过评审 + PM 检查点（纪律级，编排者对照 DoD 手动执行）。
 
 ### 零 token 专家手势（v2.7）：`/expert-名称`
 
@@ -216,15 +210,15 @@ node scripts/sync-deploy.mjs nas --file   # 备用：NAS 工作区 git pull 后 
 
 ## ✅ 兼容性说明
 
-本 preset 不硬编码任何特定部署的工具名（搜索/浏览器/外部 API），所有机制基于 DSH 标准工具 + 两个零依赖 Python 脚本，可直接跨环境使用。
+本 preset 不硬编码任何特定部署的工具名（搜索/浏览器/外部 API），所有机制基于 DSH 标准工具与宿主原生工具（timeline 规划树 / team task / `send_message`），可直接跨环境使用。
 
-**宿主代际实测状态（v2.6.0，用户裁决 1B）**：本轮发布门禁仅对现宿主 `0.2.1-alpha.1` 做了实测（npm pack 产物完整性、tarball 独立加载、声明一致性、PROTOCOL 刷新沙箱演练——均通过）；`0.1.7-alpha.2` 线的 peer/engines 声明保持覆盖但本轮未复测，以静态兼容为准；真实插件装载、summon 端到端、任务板读写、设置页渲染、commit-msg hook 安装执行等需要重启宿主的验证，标注为**待用户重启宿主后补测**。
+**宿主代际实测状态（v2.6.0，用户裁决 1B）**：本轮发布门禁仅对现宿主 `0.2.1-alpha.1` 做了实测（npm pack 产物完整性、tarball 独立加载、声明一致性、PROTOCOL 刷新沙箱演练——均通过）；`0.1.7-alpha.2` 线的 peer/engines 声明保持覆盖但本轮未复测，以静态兼容为准；真实插件装载、summon 端到端、设置页渲染等需要重启宿主的验证，标注为**待用户重启宿主后补测**（v2.6.0 时点的任务板读写与 commit-msg hook 验证项已随 3.0.0 任务板退役作废）。
 
 ## 🤝 致谢
 
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) — 核心框架
 - [MichengAI/dsh-agency-agents](https://github.com/MichengAI/dsh-agency-agents) — Agency 专家花名册（可选共存来源，本插件不依赖）
-- [Asher-2000/dsh-expert-mode](https://github.com/Asher-2000/dsh-expert-mode) — 五锚自检 / 经验池 / 独立评审 / 任务板 / 消息总线五个机制的灵感来源
+- [Asher-2000/dsh-expert-mode](https://github.com/Asher-2000/dsh-expert-mode) — 五锚自检 / 经验池 / 独立评审三个机制的灵感来源
 - [VoltAgent/awesome-claude-code-subagents](https://github.com/VoltAgent/awesome-claude-code-subagents) · [wshobson/agents](https://github.com/wshobson/agents) · [msitarzewski/agency-agents](https://github.com/msitarzewski/agency-agents) · [jnMetaCode/agency-agents-zh](https://github.com/jnMetaCode/agency-agents-zh) — 专家库引用来源（MIT）
 
 ## License

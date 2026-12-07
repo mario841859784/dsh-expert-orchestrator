@@ -1,7 +1,7 @@
 {
   "name": "dsh-expert-orchestrator",
   "description": "Expert Orchestrator — multi-agent orchestration agent preset for DeepSeek Harness (dsh): triage → PM planning → delegate implementation to domain experts via a merged roster (summon_expert), native planning tree & shared tasks, tiered delivery gates, experience pooling. 专家编排模式：多智能体任务编排，分诊、PM 先行规划、专家花名册与 summon 召唤委派、原生规划树与共享任务调度、分级交付门禁、经验池沉淀。",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {

@@ -2,6 +2,12 @@
 
 All notable changes to `dsh-expert-orchestrator`. Format loosely follows Keep a Changelog; versions are plugin semver (independent of the host `dsh` version, which is declared via `engines.dsh` / `peerDependencies`).
 
+## [3.0.1] — 2026-12-07
+
+### Fixed
+
+- **summon_expert 同步信封被宿主严格输出契约拒收**: 宿主 0.2.3-alpha.3 按 dsh-tools json-schema 对插件工具返回值按声明契约严格校验，而 runExpert 返回值自 2.14.x 路由遥测起 additive 带 stopReason——`summon_expert` execute 直接透传返回值被整包拒收（INVALID_TOOL_OUTPUT "value.stopReason is not a declared property"）。修复=execute 边界挑拣恢复 `{expert,answer}` 契约（一次性与续跑两路径同经此挑拣，天然免疫未来 additive 键）。说明：专家执行与后台完成通知、路由遥测均不受影响——stopReason 保留在 runExpert 内部返回值供遥测（lib/route-telemetry.js）；output schema 契约不变（`{expert,answer}`，additionalProperties:false）。回归：test/summon-envelope.selftest.mjs（一次性/续跑两路径键集断言 + stopReason 防御性断言 + schema 契约钉死）。
+
 ## [3.0.0] — 2026-12-07
 
 > 任务板全面退役、移交宿主原生工具（用户裁决 B）：保留专家花名册与 summon 召唤委派核心，规划与共享工作面改用宿主原生 timeline 规划树 / team task / `send_message` 消息接力。**本条目之后的 2.x 历史描述了大量已随本次退役的能力，仅作历史记录。**

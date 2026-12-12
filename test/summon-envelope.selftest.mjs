@@ -64,10 +64,11 @@ const oneShotHost = ({ answer = '一次性完成输出' } = {}) => {
 
 /** 新一代宿主 mock（对齐 test/tools.selftest.mjs newGenHost）：startContinuable/
  *  sendMessage/interrupt/drainContinuableChildren + ctx.on('subagent/end') 订阅；
- *  emitEnd(info) 手工投递结算事件驱动断点续跑。 */
+ *  emitEnd(info) 手工投递结算事件驱动断点续跑。provider 能力标志用 0.3.0 形态
+ *  （continuable: true 字段，无 prepareContinuable 方法——双代标志 seam 均接受）。 */
 const newGenHost = () => {
   const state = { startCalls: 0, startSpecs: [], sendMessageCalls: [], listeners: new Set() }
-  const provider = { capabilities: { persona: true, toolFilter: true }, prepareContinuable: async () => ({}) }
+  const provider = { capabilities: { persona: true, toolFilter: true }, continuable: true }
   const ctx = {
     tools: { register: () => {}, get: () => ({}) },
     on: (ev, fn) => {

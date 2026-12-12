@@ -926,7 +926,7 @@ test('detectResumeSeam: 新一代宿主四件套齐备返回 seam；任一缺失
   assert.ok(seam && typeof seam.startContinuable === 'function' && typeof seam.sendMessage === 'function' && typeof seam.onSettlement === 'function')
   // 旧宿主形态：SubagentRuntime 仅 start/getProvider（无 continuation 生命周期）→ null
   assert.equal(detectResumeSeam({ on: () => () => {}, subagents: { start: async () => ({}), getProvider: () => provider } }, provider), null)
-  // provider 缺 prepareContinuable（continuable 创建能力缺失）→ null
+  // provider 两代 continuable 标志皆无（continuable 创建能力缺失）→ null
   assert.equal(detectResumeSeam(fullCtx, { capabilities: { persona: true, toolFilter: true } }), null)
   // 结算观察面缺失（ctx.on 不可用）→ null（宁缺勿挂：无观察面则续跑无法结算）
   assert.equal(detectResumeSeam({ subagents: fullCtx.subagents }, provider), null)
@@ -959,13 +959,16 @@ test('RESUMABLE_STOP_REASONS 冻结：仅 error/max-tokens 可续跑；aborted/r
 //    prepareContinuable。 ────────────────────────────────────────────────
 
 /** alpha.2 宿主 mock：无 start/startContinuable，startActivation 面三件套+
- *  回收/中断辅助面 + ctx.on('subagent/end')。 */
-const activationHost = ({ providerContinuable = true } = {}) => {
+ *  回收/中断辅助面 + ctx.on('subagent/end')。providerStyle='flag' 时 provider
+ *  能力标志为 0.3.0 形态（continuable: true 字段，无 prepareContinuable 方法）。 */
+const activationHost = ({ providerContinuable = true, providerStyle = 'method' } = {}) => {
   const state = { startCalls: 0, startSpecs: [], sendMessageCalls: [], interruptCalls: [], drainCalls: [], listeners: new Set() }
   const provider = {
     name: 'spawn',
     capabilities: { persona: true, toolFilter: true },
-    ...(providerContinuable ? { prepareContinuable: async () => ({}) } : {}),
+    ...(providerContinuable
+      ? (providerStyle === 'flag' ? { continuable: true } : { prepareContinuable: async () => ({}) })
+      : {}),
   }
   const ctx = {
     tools: { register: () => {}, get: () => ({}) },
@@ -1037,6 +1040,38 @@ test('detectResumeSeam: alpha.2 startActivation 面返回 activation seam（spec
   assert.equal(detectResumeSeam(ctx, provider, { onDegrade: (r) => degrades3.push(r) }), null)
   assert.equal(degrades3.length, 0)
   delete process.env.DSH_EXPERT_RESUME
+})
+
+test('detectResumeSeam: 0.3.0 continuable 标志 provider（prepareContinuable 已删）→ activation seam 可用；全链首turn error → sendMessage 续跑完成', async (t) => {
+  guardResumeEnv(t)
+  // seam 探测：continuable === true 字段形态（0.3.0 spawn-in-process lib/index.js:28
+  // 实证；宿主 startActivation lib/index.js:3387 以该标志路由 manager.startLocal）
+  const { ctx, state, emitEnd, provider } = activationHost({ providerStyle: 'flag' })
+  const seam = detectResumeSeam(ctx, provider)
+  assert.ok(seam && seam.track === 'activation')
+  assert.equal(typeof provider.prepareContinuable, 'undefined') // 方法确已删除（0.3.0 形态）
+  // 全链（修复回归场景：修复前该形态探测 null → 降级 one-shot；修复后走 continuable）：
+  // summon 首轮 error → 恰好一 turn sendMessage 续跑 → completed 收口
+  const dst = mkdtempSync(join(tmpdir(), 't291-flag-resume-'))
+  t.after(() => rmSync(dst, { recursive: true, force: true }))
+  rosterFixture(dst, ['后端工程师'])
+  const descriptors = []
+  ctx.tools.register = (d) => descriptors.push(d)
+  registerExpertTools(ctx, { dst, getExpertContentImpl: () => ({ content: 'persona 正文' }), autoClaimCwd: dst })
+  const summon = descriptors.find((d) => d.name === 'summon_expert')
+  const p = summon.execute({ expert: '后端工程师', task: '实现 T1 的接口层' }, { agent: {} })
+  for (let i = 0; i < 200 && state.startCalls === 0; i++) await tick()
+  assert.equal(state.startCalls, 1)
+  await tick()
+  emitEnd({ id: 'child-1', stopReason: 'error', lastAssistantMessage: [{ type: 'text', text: '已导出 model.js……（中断）' }] })
+  for (let i = 0; i < 200 && state.sendMessageCalls.length === 0; i++) await tick()
+  assert.equal(state.sendMessageCalls.length, 1)
+  assert.equal(state.sendMessageCalls[0].childId, 'child-1')
+  emitEnd({ id: 'child-1', stopReason: 'completed', lastAssistantMessage: [{ type: 'text', text: '接口层完成' }] })
+  const r = await p
+  assert.ok(r.answer.includes('接口层完成'))
+  assert.ok(r.answer.includes('断点续跑'))
+  assert.equal(state.sendMessageCalls.length, 1)
 })
 
 test('dsh-expert-291 T1 注册守卫双轨：alpha.2 面（startActivation 无 start）可注册；双缺面 console.error 跳过；旧面不回退', () => {

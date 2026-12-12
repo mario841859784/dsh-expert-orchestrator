@@ -2,6 +2,13 @@
 
 All notable changes to `dsh-expert-orchestrator`. Format loosely follows Keep a Changelog; versions are plugin semver (independent of the host `dsh` version, which is declared via `engines.dsh` / `peerDependencies`).
 
+## [3.0.2] — 2026-12-12
+
+### Fixed
+
+- **宿主 0.3.0 整包拒载 → 预设消失**: `engines.dsh` 三个子句上限均为 `<0.3.0-0`，宿主 0.2.3-alpha.4 → 0.3.0-alpha.1 升级后 launcher 以 `incompatible-version` 拒载整个 bundle（harness.log：`dsh: skipping profile bundle "dsh-expert-orchestrator"`）→ `@deepseek-ai/dsh-agent-preset` 声明行不挂载，「专家编排模式」从预设选择器消失（远程服务/GUI/技能同步不可见；运行数据目录不受影响）。修复=追加 `>=0.3.0-alpha.1 <0.4.0-0` 子句（下界=实测运行版本原样含 prerelease 后缀，逐时代有界风格与既有子句一致）。preset 引用的 24 个宿主包已逐一核对在 0.3.0 全部存在。
+- **summon 断点续跑 seam 适配 0.3.0 provider 能力标志**: 宿主 0.3.0 删除 `SubagentProvider.prepareContinuable()`（升级指南 subagent-continuable-provider 节），本地 provider 能力标志改为 `continuable === true` 字段（dsh-subagent-spawn-in-process lib/index.js:28 实证；宿主 startActivation lib/index.js:3387 以该标志路由 manager.startLocal）。`detectResumeSeam` 探测改双代标志（`prepareContinuable` 方法 ∥ `continuable === true` 字段，探测式不按版本号硬编码），降级文案/注释同步。其余 0.3.0 契约逐字节核对无变化：startActivation spec 顶层平铺、sendMessage 四参签名、subagent/end 结算 payload、provider capabilities {agentOptions,agentPreset,outputSchema,depthLimit}、workingDirectory 服务 `get(session)`。回归：test/tools.selftest.mjs 新增 0.3.0 continuable 标志形态 seam+全链续跑测试（修复前该形态降级 one-shot）；test/summon-envelope.selftest.mjs mock 切新标志形态。npm test 305/304 pass/0 fail/1 skip（既有基线）。
+
 ## [3.0.1] — 2026-12-07
 
 ### Fixed

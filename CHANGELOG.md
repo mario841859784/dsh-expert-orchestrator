@@ -2,6 +2,16 @@
 
 All notable changes to `dsh-expert-orchestrator`. Format loosely follows Keep a Changelog; versions are plugin semver (independent of the host `dsh` version, which is declared via `engines.dsh` / `peerDependencies`).
 
+## [3.0.3] — 2026-12-17
+
+### Fixed
+
+- **宿主版本声明覆盖更新**: `engines.dsh` / `peerDependencies["@deepseek-ai/dsh-tools"]` 各补 `|| >=0.2.2-0 <0.2.3-0 || >=0.2.3-0 <0.3.0-0` 两分支——分别补齐 0.2.2 与 0.2.3 各 patch 预发布线（此前实际支持但未声明；背景与 3.0.1 条目同机制：0.2.2-alpha.x / 0.2.3-alpha.x 预发布宿主整包拒载）。**0.2.x 每个 patch 预发布线需自占一个分支**：严格 semver 下带预发布的候选须被同 `[major,minor,patch]` 元组带预发布比较器接纳（机制见 T41 记录 §四），单条 `>=0.2.2-0 <0.3.0-0` 只覆盖 0.2.2 元组、0.2.3-alpha.x 落选；上界 `-0` 反挡同元组预发布（`-0` 的数字标识先于字母数字标识）。0.3.0 线上游 3.0.2 已声明（`>=0.3.0-alpha.1 <0.4.0-0`），本条目不重复添加。静态 semver 矩阵复验 14/14（`scripts/semver-matrix.mjs`），验证记录见 `docs/internal/verification/T42-v303-host-semver-matrix.md`。
+
+### Changed
+
+- 版本三点 bump 3.0.3（package.json / dsh.plugin.json / lib/index.js）；静态矩阵脚本 `scripts/semver-matrix.mjs` 与验证记录 `T42-v303-host-semver-matrix.md` 入库；README / README.zh 兼容性说明同步。
+
 ## [3.0.2] — 2026-12-12
 
 ### Fixed

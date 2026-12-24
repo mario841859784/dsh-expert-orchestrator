@@ -2713,6 +2713,20 @@ test('T15 resolveProfileEffect 纯函数：null 档案→null；deny 命中/allo
   // expandMcpWhitelistDeny：无枚举面 → null（降级可见）；空名单 → []
   assert.equal(expandMcpWhitelistDeny({}, ['srv']), null)
   assert.deepEqual(expandMcpWhitelistDeny(ctx, []), [])
+  // 0.3/0.4 宿主移除 tools.schemas()、改用 tools.getAll()：白名单展开仍须生效
+  const getAllCtx = { tools: { getAll: () => [
+    { name: 'mcp__alpha__search' }, { name: 'mcp__beta__write' }, { name: 'read' },
+  ] } }
+  assert.deepEqual(expandMcpWhitelistDeny(getAllCtx, ['alpha']), ['mcp__beta__write'])
+  // schemas() 异常但 getAll() 可用 → 回退 getAll；两者都异常/缺失 → null
+  assert.deepEqual(expandMcpWhitelistDeny({ tools: {
+    schemas: () => { throw new Error('boom') },
+    getAll: () => [{ name: 'mcp__beta__write' }],
+  } }, ['alpha']), ['mcp__beta__write'])
+  assert.equal(expandMcpWhitelistDeny({ tools: {
+    schemas: () => { throw new Error('boom') },
+    getAll: () => { throw new Error('boom') },
+  } }, ['alpha']), null)
   // withProfileConstraints：无 skills 原样
   assert.equal(withProfileConstraints('p', {}), 'p')
   assert.equal(withProfileConstraints('p', null), 'p')
@@ -4240,8 +4254,15 @@ test('T3 ③ 副本漂移对账：patch preset 组合 − persona − delegation
   assert.deepEqual(patchFlatten.map((r) => ({ id: r.id, name: r.name?.replaceAll("'", '') ?? r.name })), summonPresetBasePlugins().flatMap((row) => row.group ? row.config.map((c) => ({ id: c.id, name: c.name })) : [{ id: row.id, name: row.name }]))
   // delegation 组子行被刻意省略的钉子：派生面名字全部只存在于 standing patch
   const delegationIds = rows.filter((r) => r.level === 1).map((r) => r.id)
-  for (const n of ['tool-subagent', 'tool-subagent-fork', 'tool-workflow', 'tool-ralph', 'workflow-ptc', 'tool-subagent-control']) {
+  for (const n of ['tool-subagent', 'tool-subagent-fork', 'tool-subagent-control']) {
     assert.ok(delegationIds.includes(n), `delegation 组应含 ${n}（省略钉子）`)
     assert.ok(!summonPresetBasePlugins().some((r) => JSON.stringify(r).includes(`"${n}"`)), `副本不得含 ${n}`)
   }
+  // DSH 0.4 移除 workflow 系列包：standing preset 不得再引用这三行
+  for (const n of ['workflow-ptc', 'tool-workflow', 'tool-ralph']) {
+    assert.ok(!delegationIds.includes(n), `delegation 组不得再含 ${n}（DSH 0.4 已移除该包）`)
+  }
+  // DSH 0.3/0.4 的 tool-subagent 配置键：旧键保留给 0.2 及更早宿主，新键必须同时在场
+  assert.match(T14_PATCH, /modelSelection: true/)
+  assert.match(T14_PATCH, /modelDiscovery: true/)
 })

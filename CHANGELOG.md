@@ -2,6 +2,26 @@
 
 All notable changes to `dsh-expert-orchestrator`. Format loosely follows Keep a Changelog; versions are plugin semver (independent of the host `dsh` version, which is declared via `engines.dsh` / `peerDependencies`).
 
+## [3.1.0] — 2026-12-24
+
+### Added
+
+- **DSH 0.4.0-alpha.1 宿主声明**: `engines.dsh` 追加 `>=0.4.0-alpha.1 <0.5.0-0`（实测运行版本原样入界）；`peerDependencies["@deepseek-ai/dsh-tools"]` 与 `peerDependencies["@deepseek-ai/dsh-typert-protocol"]` 同步追加 0.4 分支。静态 semver 矩阵扩到 19 行并全过（`scripts/semver-matrix.mjs`，记录见 `docs/internal/verification/T43-v310-dsh040-host-matrix.md`）。
+- **MCP 白名单枚举回退**: DSH 0.3/0.4 已移除 `tools.schemas()`，`expandMcpWhitelistDeny` 在 `schemas()` 缺失或抛错时回退 `tools.getAll()`，使专家档案的 `mcp` server 白名单重新可用；两者皆不可用才降级可见并告警。`hostRestrictableNames` 仍只采用 `schemas()` 的全局层确证（`getAll()` 同样无法区分 own/generation 层）。
+
+### Fixed
+
+- **DSH 0.4 预设组合**: 0.4 安装树已无 `dsh-tool-ralph`、`dsh-tool-workflow`、`dsh-workflow-ptc`，预设 delegation 组删除这三行及组级 `isolate.workflowEngine`，重生成 `cordis.patch.yml`（roster 11 专家、252 行）。
+- **tool-subagent 配置键跨代**: 0.3/0.4 的 `dsh-tool-subagent` 配置键为 `modelSelection` / `modelDiscovery`（续跑由 provider `continuable` 决定）；预设原先只写 `modelSelectionSettings` / `backgroundMode`，在 0.3/0.4 上被丢弃，导致工具缺少模型选择字段。现两代键并存：0.2 及更早仍读旧键，0.3/0.4 读新键（未知键由宿主 Config 丢弃）。
+- **花名册提示注入守门**: `systemPrompt.section()` 的上下文在 0.3/0.4 为 `{session?, scope?, signal?}`，原代码读 `context.agent.session` 恒为空，父会话的「专家召唤模式」引导因此也会注入被召唤子代理；改为 `context.session ?? context.agent.session` 后子代理不再收到该段（`SessionHeader.parentSession` 守卫恢复生效）。
+- **客户端 0.4 关联服务键**: 0.4 起 Cordis 服务键分隔符由 `.` 改为 `:`（旧点号仅过渡归一化）；客户端 `remote` 查找改为先 `remote:<ns>`、旧宿主回退 `remote.<ns>`，保持对 0.3.0-rc.4（Cordis 4.2.1 仅点号）的兼容。`dsh.client.inject` 移除 0.4 已不存在且被宿主静默跳过的 `@deepseek-ai/dsh-client-runtime`。
+
+### Changed
+
+- 版本三点 bump 3.1.0（package.json / dsh.plugin.json / lib/index.js `VERSION`）；README / README.zh 兼容性说明同步；新增 `T43-v310-dsh040-host-matrix.md`。
+- 自测适配：delegation 断言改为 `tool-subagent` / `tool-subagent-fork` / `tool-subagent-control`，并新增断言（不再引用 workflow 三行、`modelSelection` / `modelDiscovery` 在场、`getAll()` 枚举回退）；`npm test` 305 tests / 304 pass / 0 fail / 1 skip（既有基线）。
+- 说明：本轮为静态声明 + 源码/d.ts 契约 + 矩阵 + 自测验证；当前 GUI 实例仍挂载 profile 中已安装的 3.0.3（0.4 引擎拒载），0.4 实机挂载与客户端贡献待重装重启后补测。
+
 ## [3.0.3] — 2026-12-17
 
 ### Fixed

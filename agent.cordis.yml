@@ -168,8 +168,6 @@
 - id: delegation
   name: cordis:group
   group: true
-  isolate:
-    workflowEngine: true
   config:
     - id: tool-subagent-control
       name: '@deepseek-ai/dsh-tool-subagent-control'
@@ -190,8 +188,13 @@
       config:
         provider: spawn
         toolName: subagent
+        # 双代配置键并存：0.2 及更早读 modelSelectionSettings/backgroundMode；
+        # 0.3+ 读 modelSelection/modelDiscovery（续跑由 spawn provider 的
+        # continuable 能力决定）。未知键由宿主 Config 校验丢弃，互不干扰。
         modelSelectionSettings: true
         backgroundMode: continuable
+        modelSelection: true
+        modelDiscovery: true
         maxDepth: 1
 
     - id: tool-subagent-fork
@@ -217,21 +220,6 @@
         provider: claude-code
         toolName: subagent_claude_code
         backgroundMode: one-shot
-
-    - id: workflow-ptc
-      name: '@deepseek-ai/dsh-workflow-ptc'
-      config:
-        provider: spawn
-
-    - id: tool-workflow
-      name: '@deepseek-ai/dsh-tool-workflow'
-
-    - id: tool-ralph
-      name: '@deepseek-ai/dsh-tool-ralph'
-      config:
-        subagentProvider: spawn
-        maxRounds: 64
-
 
 - id: tool-ask-user
   name: '@deepseek-ai/dsh-tool-ask-user'

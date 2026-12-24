@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/semver-matrix.mjs — T42（v3.0.3）engines/peer 双列静态 semver 矩阵。
+// scripts/semver-matrix.mjs — T42（v3.0.3）起、T43（v3.1.0）扩展的 engines/peer 双列静态 semver 矩阵。
 // 零依赖自实现 npm semver 区间成员判定（严格预发布比较序 + 同 [major,minor,patch] 元组预发布比较器规则），
 // 区间从 package.json 现值读取（不自拷字面）。退出码非 0 即失败。
 // 机制依据：docs/internal/verification/T41-peer-semver-matrix.md §四。
@@ -91,7 +91,12 @@ const CASES = [
   ['0.3.0-rc.2',    true,  false, 'engines: within >=0.3.0-alpha.1 <0.4.0-0 (upstream 3.0.2); peer unchanged'],
   ['0.3.0',         true,  false, 'engines: stable within >=0.3.0-alpha.1 <0.4.0-0; peer: 0.3.x undeclared (upstream)'],
   ['0.3.1-alpha.1', false, false, 'negative (known limitation): same-tuple prerelease comparator sits on (0,3,0), candidate on (0,3,1)'],
-  ['0.4.0-rc.1',    false, false, 'negative: excluded by the <0.4.0-0 upper bound (numeric-0 sorts before rc)'],
+  ['0.4.0-alpha.0', false, false, 'negative: alpha.0 < alpha.1 on the same tuple (range floor is >=0.4.0-alpha.1)'],
+  ['0.4.0-alpha.1', true,  true,  '0.4.0-alpha.1 tuple branch appended in 3.1.0 — running host'],
+  ['0.4.0-rc.1',    true,  true,  '0.4.0 tuple branch appended in 3.1.0 — includes rc prereleases'],
+  ['0.4.0',         true,  true,  '0.4.0 stable within >=0.4.0-alpha.1 <0.5.0-0'],
+  ['0.4.1-alpha.1', false, false, 'negative (known limitation): same-tuple prerelease comparator sits on (0,4,0), candidate on (0,4,1)'],
+  ['0.5.0-alpha.1', false, false, 'negative: excluded by the <0.5.0-0 upper bound'],
 ];
 
 let pass = 0, fail = 0;
